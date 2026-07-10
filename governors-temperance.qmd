@@ -25,6 +25,8 @@ x <- governors |>
 # Carried forward from Courage: the data generating mechanism.
 fit_governors <- linear_reg() |>
   fit(lived_after ~ election_result + win_margin + election_age + party, data = x)
+
+governors
 ```
 
 ## The Question
@@ -49,29 +51,52 @@ The setup chunk of this document carries forward the work from Wisdom and Courag
 
 ### Predictions
 
-Use `predictions(fit_governors)` to estimate the years lived after the election for individual candidates in the sample.
+#### Use `predictions(fit_governors)` to estimate the years lived after the election for individual candidates in the sample.
+
+```{r}
+predictions(fit_governors)
+```
 
 
 
-Use `avg_predictions(fit_governors, by = "election_result")` to estimate the average years lived after the election for winners and losers.
+
+#### Use `avg_predictions(fit_governors, by = "election_result")` to estimate the average years lived after the election for winners and losers.
+
+```{r}
+avg_predictions(fit_governors, by = "election_result")
+```
+
+The average years lived after the election in which the candidate lost is 27.2 years.
+
+
+#### What is the expected number of years lived after the election for a losing candidate (with 95% CI)?
+
+The expected number of years lived after the election for a losing candidate is **27.2 years** (95% CI: **[25.2, 29.2]**).
 
 
 
-What is the expected number of years lived after the election for a losing candidate (with 95% CI)?
 
+#### What is the expected number of years lived after the election for a winning candidate (with 95% CI)?
 
-
-What is the expected number of years lived after the election for a winning candidate (with 95% CI)?
+The expected number of years lived after the election for a winning candidate is **29.6 years** (95% CI: **[27.7, 31.5]**).
 
 
 
 ### Comparisons
 
-Use `avg_comparisons(fit_governors, variables = "election_result")` to estimate the effect of winning on years lived after the election.
+#### Use `avg_comparisons(fit_governors, variables = "election_result")` to estimate the effect of winning on years lived after the election.
 
+```{r}
+avg_comparisons(fit_governors, variables = "election_result")
+```
 
+The estimated effect of winning on years lived after the election is **8.63 years** (95% CI: **[3.26, 14.00]**).
 
-Why is the estimate from `avg_comparisons()` so much larger than the difference between the two group averages from `avg_predictions()`?
+#### Why is the estimate from `avg_comparisons()` so much larger than the difference between the two group averages from `avg_predictions()`?
+
+The estimate from `avg_comparisons()` is larger because it estimates the causal effect of winning by comparing counterfactual outcomes for each candidate while holding all other covariates (like `win_margin`, `election_age`, and `party`) constant. 
+
+In contrast, `avg_predictions(..., by = "election_result")` computes the average prediction for the observed losers and the observed winners based on their actual covariates. Because `election_result` is structurally determined by `win_margin` (losers have negative margins, winners have positive margins) and the coefficient on `win_margin` is negative (`-1.46`), the negative effect of a higher win margin for winners offsets some of the positive effect of winning. Thus, the raw difference in group averages is much smaller than the isolated effect of winning.
 
 
 
@@ -79,26 +104,50 @@ Why is the estimate from `avg_comparisons()` so much larger than the difference 
 
 Create a visualization of the average predictions by election result using `plot_predictions()`.
 
+```{r}
+plot_predictions(fit_governors, condition = "election_result")
+```
 
 
-What measure of uncertainty is shown in this plot?
+#### What measure of uncertainty is shown in this plot?
+
+The plot displays **95% confidence intervals** around the predicted values, shown as vertical lines (point ranges) extending from each estimated prediction.
 
 
 
-Create a plot showing predicted years lived after the election as a function of `election_age`, separately for winners and losers.
+#### Create a plot showing predicted years lived after the election as a function of `election_age`, separately for winners and losers.
+
+```{r}
+plot_predictions(fit_governors, condition = c("election_age", "election_result"))
+```
+
 
 
 
 ### Interpretation
 
-How does the life insurer interpret the estimated effect of winning? How does the researcher interpret the same number differently?
+#### How does the life insurer interpret the estimated effect of winning? How does the researcher interpret the same number differently?
+
+- **The Life Insurer** interprets the estimated effect purely as a **predictive adjustment** for forecasting longevity. For them, it represents the conditional difference in expected lifespan: all else equal (age, party, win margin), a winning candidate is expected to live 8.63 years longer than a losing candidate. They do not care about the causal mechanism—whether winning *causes* longer life or is merely a proxy/association is irrelevant, as long as it helps them price their policies accurately.
+- **The Researcher** interprets the estimate as an estimate of the **average causal effect** (specifically, a Local Average Treatment Effect, or LATE, for close elections) of winning office on longevity. They care about whether winning actually *causes* a candidate to live longer (e.g., through the psychological, social, or material benefits of winning) or if it's confounded, and they seek to understand the underlying mechanisms and generalizability of this effect to other offices and contexts.
 
 
 
 ### Humility
 
-Besides the average years lived, identify two additional quantities of interest the person in your scenario might care about.
+#### Besides the average years lived, identify two additional quantities of interest the person in your scenario might care about.
 
+- **For the Life Insurer**:
+  1. **Variance (or standard deviation) of years lived after election**: Insurers need to quantify risk and hold adequate capital reserves. Knowing the variance (or tail risk percentiles) helps them manage the financial risk of policyholders living much longer than average (annuities risk) or dying much earlier (life insurance payout risk).
+  2. **Survival probabilities to specific age milestones (e.g., surviving to age 75, 80, or 90)**: Rather than just the expected average, insurers need the probability of surviving specific terms (e.g., for term life policies) or reaching advanced ages to price policies accurately.
 
+- **For the Researcher**:
+  1. **Heterogeneous causal effects (by subgroup, such as age at election or party)**: The causal effect of winning might differ significantly for a candidate elected at age 35 versus age 70. Identifying how the effect varies by age or office helps uncover the underlying causal mechanisms (e.g., stress, wealth accumulation, access to healthcare).
+  2. **Distributional treatment effects**: The researcher might care about whether winning shifts the entire lifespan distribution (e.g., increasing the median lifespan) or if it primarily prevents early deaths (e.g., reducing the probability of dying within 10 years of the election).
 
-Why might these estimates be a poor answer to your scenario's question? Identify at least two possible sources of bias.
+#### Why might these estimates be a poor answer to your scenario's question? Identify at least two possible sources of bias.
+
+1. **Validity Bias (Differences in Treatment and Office)**: The fitted model is based on gubernatorial candidates, but the insurer wants to forecast Senate candidates and the researcher wants to study all elected officials (from governors to mayors). The life experiences, responsibilities, stresses, and post-office opportunities of a governor differ substantially from those of a senator or a mayor, making the treatment effects and predictive relationships non-transferable.
+2. **Stability Bias (Changes over Time)**: Much of the historical data comes from the mid-to-late 20th century. The relationship between winning office and longevity from decades ago may not hold today (e.g., due to advances in general medical care, different levels of political stress, or changing wealth/status dynamics of modern candidates).
+3. **Representativeness Bias (Close Elections vs. Landslides)**: The model is fitted only on candidates in close elections ($\pm 5\%$ margin). These candidates may systematically differ from candidates in landslide elections (who might be in safer districts, have different wealth, or face less stress), meaning the estimates may not generalize well to the wider population of all candidates.
+
